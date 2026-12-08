@@ -1,0 +1,345 @@
+--[[ losttoakh menu - pastel visuals + pack toggles (Delta / executor)
+     Load it with:  loadstring(game:HttpGet("YOUR_RAW_GITHUB_LINK"))()
+     Tap the small "LT" button to open or close the menu. Drag the title bar to move it.
+     Built for Rivals but the effects work in any game. Client side only. ]]
+
+-- ====== SETTINGS ======
+local BASE = "https://raw.githubusercontent.com/abdulkhaliqhector-commits/Lostto/main/"  -- where your scripts live
+local NAME = "losttoakh"
+
+local Lighting = game:GetService("Lighting")
+local UIS = game:GetService("UserInputService")
+local parent = (gethui and gethui()) or game:GetService("CoreGui")
+
+-- ====== clean up an older copy ======
+if getgenv and getgenv().LosttoakhMenuCleanup then
+    pcall(getgenv().LosttoakhMenuCleanup)
+end
+for _, n in ipairs({"LosttoakhMenu", "LT_Cross", "LT_Mark"}) do
+    local o = parent:FindFirstChild(n)
+    if o then o:Destroy() end
+end
+for _, n in ipairs({"LT_Grade", "LT_Bloom"}) do
+    local o = Lighting:FindFirstChild(n)
+    if o then o:Destroy() end
+end
+
+-- ====== colours ======
+local PINK = Color3.fromRGB(255, 140, 190)
+local PINK_LIGHT = Color3.fromRGB(255, 214, 232)
+local BG = Color3.fromRGB(255, 240, 247)
+local TEXT = Color3.fromRGB(110, 50, 85)
+
+local status -- set below
+
+local function say(msg)
+    print("[" .. NAME .. "] " .. msg)
+    if status then status.Text = msg end
+end
+
+local function safe(label, fn)
+    local ok, err = pcall(fn)
+    if not ok then
+        warn("[" .. NAME .. "] " .. label .. ": " .. tostring(err))
+        say(label .. " failed (see console)")
+    end
+    return ok
+end
+
+-- ====== effects ======
+local FX = {}
+local origFog
+
+function FX.grade(on)
+    for _, n in ipairs({"LT_Grade", "LT_Bloom"}) do
+        local o = Lighting:FindFirstChild(n)
+        if o then o:Destroy() end
+    end
+    if not on then return end
+    local cc = Instance.new("ColorCorrectionEffect")
+    cc.Name = "LT_Grade"
+    cc.TintColor = Color3.fromRGB(255, 228, 242)
+    cc.Saturation = 0.18
+    cc.Contrast = 0.06
+    cc.Brightness = 0.02
+    cc.Parent = Lighting
+    local b = Instance.new("BloomEffect")
+    b.Name = "LT_Bloom"
+    b.Intensity = 0.4
+    b.Size = 28
+    b.Threshold = 0.85
+    b.Parent = Lighting
+end
+
+function FX.fog(on)
+    if on then
+        if not origFog then
+            origFog = {Lighting.FogColor, Lighting.FogStart, Lighting.FogEnd}
+        end
+        Lighting.FogColor = Color3.fromRGB(255, 205, 230)
+        Lighting.FogStart = 250
+        Lighting.FogEnd = 1500
+    elseif origFog then
+        Lighting.FogColor, Lighting.FogStart, Lighting.FogEnd = origFog[1], origFog[2], origFog[3]
+        origFog = nil
+    end
+end
+
+function FX.cross(on)
+    local o = parent:FindFirstChild("LT_Cross")
+    if o then o:Destroy() end
+    if not on then return end
+    local g = Instance.new("ScreenGui")
+    g.Name = "LT_Cross"
+    g.ResetOnSpawn = false
+    g.IgnoreGuiInset = true
+    g.DisplayOrder = 5
+    g.Parent = parent
+    local c = Instance.new("Frame")
+    c.AnchorPoint = Vector2.new(0.5, 0.5)
+    c.Position = UDim2.fromScale(0.5, 0.5)
+    c.Size = UDim2.fromOffset(0, 0)
+    c.BackgroundTransparency = 1
+    c.Parent = g
+    local function bar(w, h, x, y)
+        local f = Instance.new("Frame")
+        f.AnchorPoint = Vector2.new(0.5, 0.5)
+        f.Size = UDim2.fromOffset(w, h)
+        f.Position = UDim2.fromOffset(x, y)
+        f.BackgroundColor3 = PINK
+        f.BorderSizePixel = 0
+        f.Parent = c
+        local s = Instance.new("UIStroke")
+        s.Color = Color3.new(1, 1, 1)
+        s.Thickness = 1
+        s.Parent = f
+    end
+    bar(2, 9, 0, -9)   -- top
+    bar(2, 9, 0, 9)    -- bottom
+    bar(9, 2, -9, 0)   -- left
+    bar(9, 2, 9, 0)    -- right
+    bar(3, 3, 0, 0)    -- dot
+end
+
+function FX.mark(on)
+    local o = parent:FindFirstChild("LT_Mark")
+    if o then o:Destroy() end
+    if not on then return end
+    local g = Instance.new("ScreenGui")
+    g.Name = "LT_Mark"
+    g.ResetOnSpawn = false
+    g.IgnoreGuiInset = true
+    g.DisplayOrder = 4
+    g.Parent = parent
+    local l = Instance.new("TextLabel")
+    l.AnchorPoint = Vector2.new(1, 0)
+    l.Position = UDim2.new(1, -14, 0, 10)
+    l.Size = UDim2.fromOffset(200, 30)
+    l.BackgroundTransparency = 1
+    l.Font = Enum.Font.GothamBold
+    l.Text = NAME
+    l.TextSize = 24
+    l.TextXAlignment = Enum.TextXAlignment.Right
+    l.TextColor3 = Color3.new(1, 1, 1)
+    l.TextTransparency = 0.15
+    l.Parent = g
+    local gr = Instance.new("UIGradient")
+    gr.Color = ColorSequence.new(Color3.fromRGB(255, 190, 225), Color3.fromRGB(190, 160, 255))
+    gr.Parent = l
+    local s = Instance.new("UIStroke")
+    s.Color = Color3.fromRGB(255, 120, 180)
+    s.Thickness = 1.5
+    s.Transparency = 0.5
+    s.Parent = l
+end
+
+-- ====== packs (loaded from your GitHub, each has its own off switch) ======
+local function runScript(file)
+    local src = game:HttpGet(BASE .. file)
+    if (not src) or #src < 100 or src:sub(1, 3) == "404" then
+        error("could not download " .. file)
+    end
+    local fn, err = loadstring(src)
+    if not fn then error(err) end
+    fn()
+end
+
+local function pack(file, flag)
+    return function(on)
+        if on then
+            runScript(file)
+        else
+            if getgenv then getgenv()[flag] = true end
+            runScript(file) -- the script sees the flag and removes itself
+        end
+    end
+end
+
+-- ====== rows ======
+local ROWS = {
+    {"EFFECTS"},
+    {"Pastel colour + bloom", FX.grade},
+    {"Pink fog", FX.fog},
+    {"Crosshair", FX.cross},
+    {"Name watermark", FX.mark},
+    {"PACKS (from GitHub)"},
+    {"Space sky", pack("losttoakh_space_sky.lua", "SpaceSkyOff")},
+    {"Nibiru sky", pack("nibiru_sky.lua", "NibiruSkyOff")},
+    {"Alya pack", pack("alya_pack.lua", "AlyaPackOff")},
+    {"Misericordia pack", pack("misericordia_pack.lua", "MisericordiaPackOff")},
+    {"Gray arena texture", pack("gray_arena.lua", "GrayArenaOff")},
+    {"Name overlay", pack("losttoakh_name.lua", "LosttoakhNameOff")},
+}
+
+-- ====== gui ======
+local gui = Instance.new("ScreenGui")
+gui.Name = "LosttoakhMenu"
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 20
+gui.Parent = parent
+
+local main = Instance.new("Frame")
+main.Size = UDim2.fromOffset(250, 380)
+main.Position = UDim2.new(0, 70, 0, 80)
+main.BackgroundColor3 = BG
+main.BorderSizePixel = 0
+main.Parent = gui
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 12)
+local ms = Instance.new("UIStroke", main)
+ms.Color = PINK
+ms.Thickness = 2
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 34)
+title.BackgroundColor3 = PINK
+title.BorderSizePixel = 0
+title.Font = Enum.Font.GothamBold
+title.Text = NAME .. "  menu"
+title.TextSize = 18
+title.TextColor3 = Color3.new(1, 1, 1)
+title.Parent = main
+Instance.new("UICorner", title).CornerRadius = UDim.new(0, 12)
+
+local list = Instance.new("ScrollingFrame")
+list.Position = UDim2.new(0, 8, 0, 42)
+list.Size = UDim2.new(1, -16, 1, -78)
+list.BackgroundTransparency = 1
+list.BorderSizePixel = 0
+list.ScrollBarThickness = 4
+list.CanvasSize = UDim2.new(0, 0, 0, 0)
+list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+list.Parent = main
+local lay = Instance.new("UIListLayout", list)
+lay.Padding = UDim.new(0, 6)
+
+status = Instance.new("TextLabel")
+status.AnchorPoint = Vector2.new(0, 1)
+status.Position = UDim2.new(0, 8, 1, -6)
+status.Size = UDim2.new(1, -16, 0, 24)
+status.BackgroundTransparency = 1
+status.Font = Enum.Font.Gotham
+status.Text = "ready"
+status.TextSize = 13
+status.TextColor3 = TEXT
+status.TextXAlignment = Enum.TextXAlignment.Left
+status.TextTruncate = Enum.TextTruncate.AtEnd
+status.Parent = main
+
+local state = {}
+for i, row in ipairs(ROWS) do
+    local label, fn = row[1], row[2]
+    if not fn then
+        local h = Instance.new("TextLabel")
+        h.Size = UDim2.new(1, 0, 0, 20)
+        h.BackgroundTransparency = 1
+        h.Font = Enum.Font.GothamBold
+        h.Text = label
+        h.TextSize = 12
+        h.TextColor3 = PINK
+        h.TextXAlignment = Enum.TextXAlignment.Left
+        h.LayoutOrder = i
+        h.Parent = list
+    else
+        local b = Instance.new("TextButton")
+        b.Size = UDim2.new(1, 0, 0, 36)
+        b.BackgroundColor3 = PINK_LIGHT
+        b.BorderSizePixel = 0
+        b.AutoButtonColor = true
+        b.Font = Enum.Font.GothamMedium
+        b.Text = "  " .. label
+        b.TextSize = 15
+        b.TextColor3 = TEXT
+        b.TextXAlignment = Enum.TextXAlignment.Left
+        b.LayoutOrder = i
+        b.Parent = list
+        Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
+        local pill = Instance.new("TextLabel")
+        pill.AnchorPoint = Vector2.new(1, 0.5)
+        pill.Position = UDim2.new(1, -8, 0.5, 0)
+        pill.Size = UDim2.fromOffset(44, 22)
+        pill.BackgroundColor3 = Color3.new(1, 1, 1)
+        pill.Font = Enum.Font.GothamBold
+        pill.Text = "OFF"
+        pill.TextSize = 12
+        pill.TextColor3 = TEXT
+        pill.Parent = b
+        Instance.new("UICorner", pill).CornerRadius = UDim.new(0, 11)
+        local busy = false
+        b.MouseButton1Click:Connect(function()
+            if busy then return end
+            busy = true
+            local want = not state[label]
+            say((want and "turning on " or "turning off ") .. label .. "...")
+            local ok = safe(label, function() fn(want) end)
+            if ok then
+                state[label] = want
+                pill.Text = want and "ON" or "OFF"
+                pill.BackgroundColor3 = want and PINK or Color3.new(1, 1, 1)
+                pill.TextColor3 = want and Color3.new(1, 1, 1) or TEXT
+                say(label .. (want and " on" or " off"))
+            end
+            busy = false
+        end)
+    end
+end
+
+-- drag the title bar (mouse or touch)
+local dragging, dragStart, startPos
+title.InputBegan:Connect(function(i)
+    if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+        dragging, dragStart, startPos = true, i.Position, main.Position
+        i.Changed:Connect(function()
+            if i.UserInputState == Enum.UserInputState.End then dragging = false end
+        end)
+    end
+end)
+UIS.InputChanged:Connect(function(i)
+    if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then
+        local d = i.Position - dragStart
+        main.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + d.X, startPos.Y.Scale, startPos.Y.Offset + d.Y)
+    end
+end)
+
+-- open/close button
+local tog = Instance.new("TextButton")
+tog.Size = UDim2.fromOffset(44, 44)
+tog.Position = UDim2.new(0, 14, 0, 80)
+tog.BackgroundColor3 = PINK
+tog.BorderSizePixel = 0
+tog.Font = Enum.Font.GothamBold
+tog.Text = "LT"
+tog.TextSize = 16
+tog.TextColor3 = Color3.new(1, 1, 1)
+tog.Parent = gui
+Instance.new("UICorner", tog).CornerRadius = UDim.new(1, 0)
+tog.MouseButton1Click:Connect(function() main.Visible = not main.Visible end)
+
+-- remove everything if the menu is re-run
+if getgenv then
+    getgenv().LosttoakhMenuCleanup = function()
+        FX.grade(false); FX.fog(false); FX.cross(false); FX.mark(false)
+        local o = parent:FindFirstChild("LosttoakhMenu")
+        if o then o:Destroy() end
+    end
+end
+print("[" .. NAME .. "] menu loaded - tap LT")
